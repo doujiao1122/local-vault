@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 一键导入密码簿 → LocalVault
-- 读取加密的 Excel 密码簿（默认 密码簿.xlsx，密码 112218）
+- 读取加密的 Excel 密码簿（文件路径与密码运行时填写，不写入代码）
 - 也支持 Edge/Chrome 导出的 CSV
 - 用主密码加密写入 LocalVault 的 vault.json
 - 全程本地处理，零联网
