@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>Local Vault · 离线密码库</title>
+<style>
+  :root{
+    --bg:#0b1020; --bg2:#101830; --card:#141d33; --card2:#1a2540;
+    --line:#26314b; --text:#eef3fb; --muted:#8a97ae; --dim:#5f6c84;
+    --brand1:#5b7cfa; --brand2:#8b5cf6; --ok:#3fb98a; --warn:#e8b53f; --bad:#f0616d;
+    --radius:16px; --safe-top:env(safe-area-inset-top,0px); --safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;overscroll-behavior:none}
+  button{font-family:inherit;cursor:pointer;border:none;outline:none}
+  input,textarea{font-family:inherit;outline:none}
+  .hidden{display:none !important}
+
+  /* ===== 锁定/解锁页 ===== */
+  #lockScreen{
+    min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:radial-gradient(120% 80% at 15% 0%,#182552 0%,transparent 55%),
+               radial-gradient(120% 80% at 100% 100%,#2a1748 0%,transparent 55%),
+               linear-gradient(160deg,#080d18 0%,#0d1428 100%);
+  }
+  .lock-card{width:100%;max-width:420px;background:rgba(20,29,51,.85);border:1px solid var(--line);
+    border-radius:24px;padding:34px 26px;backdrop-filter:blur(16px);box-shadow:0 24px 64px rgba(0,0,0,.45)}
+  .brand{display:flex;align-items:center;gap:14px;margin-bottom:30px}
+  .brand-mark{width:52px;height:52px;border-radius:15px;flex:none;
+    background:linear-gradient(135deg,var(--brand1),var(--brand2));display:flex;align-items:center;
+    justify-content:center;font-size:26px;box-shadow:0 8px 22px rgba(91,124,250,.4)}
+  .brand-name{font-size:20px;font-weight:800;letter-spacing:.5px}
+  .brand-sub{font-size:11px;color:var(--muted);margin-top:3px}
+  .lock-title{font-size:25px;font-weight:800;margin-bottom:8px}
+  .lock-desc{font-size:13px;color:var(--muted);margin-bottom:26px;line-height:1.6}
+  .field-label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:1px;margin:16px 0 8px;display:block}
+  .input{width:100%;height:48px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;
+    color:var(--text);padding:0 15px;font-size:16px;transition:border .2s}
+  .input:focus{border-color:var(--brand1)}
+  .input::placeholder{color:var(--dim)}
+  .btn{width:100%;height:50px;border-radius:13px;font-size:16px;font-weight:700;color:#fff;
+    background:linear-gradient(135deg,var(--brand1),var(--brand2));transition:opacity .2s,transform .1s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.5}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:12px;line-height:1.5}
+  .secure-note{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--dim);font-size:11px;margin-top:24px}
+
+  /* ===== 主界面 ===== */
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);position:relative}
+  .topbar{padding:calc(var(--safe-top) + 14px) 18px 12px;background:var(--bg2);border-bottom:1px solid var(--line);flex:none}
+  .top-row{display:flex;align-items:center;gap:12px}
+  .top-logo{width:36px;height:36px;border-radius:10px;flex:none;background:linear-gradient(135deg,var(--brand1),var(--brand2));
+    display:flex;align-items:center;justify-content:center;font-size:19px}
+  .top-title{font-size:17px;font-weight:800;flex:1}
+  .status-pill{font-size:10px;padding:5px 9px;border-radius:20px;background:rgba(63,185,138,.14);
+    color:var(--ok);border:1px solid rgba(63,185,138,.3);white-space:nowrap}
+  .icon-btn{width:38px;height:38px;border-radius:10px;background:var(--card2);color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-size:17px;flex:none}
+  .search{width:100%;height:42px;background:var(--card);border:1px solid var(--line);border-radius:11px;
+    color:var(--text);padding:0 14px;font-size:15px;margin-top:12px}
+  .search:focus{border-color:var(--brand1)}
+  .list{flex:1;overflow-y:auto;padding:14px 16px 90px;min-height:0}
+  .list-head{font-size:11px;color:var(--dim);font-weight:700;letter-spacing:1px;margin:4px 2px 12px;
+    display:flex;justify-content:space-between;align-items:center}
+  .entry{display:flex;align-items:center;gap:13px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:13px 14px;margin-bottom:10px;transition:border .2s}
+  .entry:active{border-color:var(--brand1)}
+  .avatar{width:44px;height:44px;border-radius:12px;flex:none;display:flex;align-items:center;
+    justify-content:center;font-weight:800;font-size:18px;color:#fff}
+  .entry-main{flex:1;min-width:0}
+  .entry-title{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry-sub{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .strength-dots{display:flex;gap:3px;margin-top:5px}
+  .dot{width:16px;height:3px;border-radius:2px;background:var(--line)}
+  .dot.s1{background:var(--bad)} .dot.s2{background:var(--warn)} .dot.s3,.dot.s4{background:var(--ok)}
+  .empty{text-align:center;color:var(--dim);padding:70px 20px;line-height:1.8}
+  .empty-icon{font-size:48px;opacity:.5;margin-bottom:12px}
+  .fab{position:absolute;right:20px;bottom:calc(var(--safe-bottom) + 24px);width:56px;height:56px;border-radius:18px;
+    background:linear-gradient(135deg,var(--brand1),var(--brand2));color:#fff;font-size:30px;font-weight:300;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 10px 30px rgba(91,124,250,.5);z-index:10}
+
+  /* ===== 详情/编辑弹层 ===== */
+  .sheet-mask{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end}
+  .sheet{width:100%;max-height:92vh;max-height:92dvh;overflow-y:auto;background:var(--bg2);
+    border-radius:24px 24px 0 0;padding:20px 20px calc(var(--safe-bottom) + 24px);
+    animation:slideup .25s ease}
+  @keyframes slideup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .sheet-handle{width:40px;height:4px;background:var(--line);border-radius:3px;margin:0 auto 20px}
+  .sheet-title{font-size:20px;font-weight:800;margin-bottom:20px}
+  .form-row{margin-bottom:14px}
+  .form-row label{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-bottom:7px}
+  .pw-row{display:flex;gap:8px}
+  .pw-row .input{flex:1;min-width:0}
+  .gen-btn{height:48px;padding:0 14px;border-radius:12px;background:var(--card2);color:var(--brand1);font-size:14px;font-weight:700;flex:none}
+  .bar{height:5px;border-radius:3px;overflow:hidden;display:flex;gap:2px;margin-top:8px}
+  .bar span{flex:1;background:var(--line)}
+  .bar span.on{background:var(--ok)}
+  .bar span.on-low{background:var(--bad)} .bar span.on-mid{background:var(--warn)}
+  .actions{display:flex;gap:10px;margin-top:24px}
+  .actions .btn{flex:1}
+  .danger{color:var(--bad);font-size:14px;background:none;width:100%;padding:14px;margin-top:10px}
+  .toast{position:fixed;left:50%;top:calc(var(--safe-top) + 70px);transform:translateX(-50%);
+    background:var(--card2);border:1px solid var(--line);color:var(--text);padding:11px 20px;
+    border-radius:22px;font-size:14px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1}
+  .copy-btn{background:var(--card2);color:var(--brand1);border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;flex:none}
+  @media(min-width:720px){
+    .list{max-width:720px;margin:0 auto;width:100%}
+    .topbar{padding-left:max(18px,calc((100vw - 720px)/2));padding-right:max(18px,calc((100vw - 720px)/2))}
+  }
+</style>
+</head>
+<body>
+
+<!-- 解锁页 -->
+<div id="lockScreen">
+  <div class="lock-card">
+    <div class="brand">
+      <div class="brand-mark">🔒</div>
+      <div><div class="brand-name">LOCAL VAULT</div><div class="brand-sub">离线加密 · 仅存本机</div></div>
+    </div>
+    <div class="lock-title" id="lockTitle">欢迎回来</div>
+    <div class="lock-desc" id="lockDesc">输入主密码，解锁这台设备上的密码</div>
+    <label class="field-label">主 密 码</label>
+    <input class="input" type="password" id="masterInput" placeholder="至少 8 个字符" autocomplete="off">
+    <div id="confirmWrap" class="hidden">
+      <label class="field-label">确 认 主 密 码</label>
+      <input class="input" type="password" id="confirmInput" placeholder="再次输入主密码" autocomplete="off">
+    </div>
+    <div class="err" id="lockErr"></div>
+    <button class="btn" id="lockBtn" onclick="doLock()">解锁密码库</button>
+    <div class="secure-note">🔒 端到端本地加密 · 无账号 · 无网络 · 无后门</div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="top-row">
+      <div class="top-logo">🔒</div>
+      <div class="top-title">密码库</div>
+      <div class="status-pill">● 本地加密·不联网</div>
+      <button class="icon-btn" onclick="doLockApp()" title="锁定">🔑</button>
+    </div>
+    <input class="search" id="searchInput" placeholder="搜索标题或用户名" oninput="renderList()">
+  </div>
+  <div class="list" id="list"></div>
+  <button class="fab" onclick="openEditor(null)">+</button>
+</div>
+
+<!-- 编辑弹层 -->
+<div class="sheet-mask hidden" id="editorMask" onclick="if(event.target===this)closeEditor()">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="editorTitle">新增密码</div>
+    <div class="form-row"><label>标题</label><input class="input" id="fTitle" placeholder="例如：GitHub"></div>
+    <div class="form-row"><label>用户名</label><div style="display:flex;gap:8px">
+      <input class="input" id="fUser" placeholder="name@example.com" style="flex:1;min-width:0">
+      <button class="copy-btn" onclick="copyText($('fUser').value)">复制</button></div></div>
+    <div class="form-row">
+      <label>密码</label>
+      <div class="pw-row">
+        <input class="input" type="text" id="fPass" placeholder="密码" oninput="updateStrength()">
+        <button class="gen-btn" onclick="genPassword()">生成</button>
+        <button class="copy-btn" onclick="copyText($('fPass').value)">复制</button>
+      </div>
+      <div class="bar" id="strengthBar"><span></span><span></span><span></span><span></span></div>
+    </div>
+    <div class="form-row"><label>网址</label><div style="display:flex;gap:8px">
+      <input class="input" id="fUrl" placeholder="https://" style="flex:1;min-width:0">
+      <button class="copy-btn" onclick="copyText($('fUrl').value)">复制</button></div></div>
+    <div class="form-row"><label>备注</label><textarea class="input" id="fNotes" rows="2" placeholder="可选备注" style="padding-top:12px;height:auto"></textarea></div>
+    <div class="actions">
+      <button class="btn btn-ghost" onclick="closeEditor()">取消</button>
+      <button class="btn" onclick="saveEntry()">保存</button>
+    </div>
+    <button class="danger hidden" id="deleteBtn" onclick="deleteEntry()">删除这条密码</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="vault_wasm.js"></script>
+<script>
+const wasm = wasm_bindgen; // no-modules 目标：全局 wasm_bindgen 即 API 集合
+const STORAGE_KEY='local_vault_data';
+let entries=[],editingId=null,wasmReady=false;
+
+function $(id){return document.getElementById(id)}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2000)}
+function getVault(){return localStorage.getItem(STORAGE_KEY)}
+function setVault(json){try{localStorage.setItem(STORAGE_KEY,json)}catch(e){toast('存储空间不足')}}
+function hasVault(){return !!localStorage.getItem(STORAGE_KEY)}
+
+const palette=['#5b7cfa','#8b5cf6','#3fb98a','#e8a13f','#f0616d','#38bdf8'];
+function avatarColor(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return palette[h%palette.length]}
+function avatarText(s){return (s||'?').trim().charAt(0).toUpperCase()}
+function esc(s){return String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function strengthOf(pw){try{return wasm.passwordStrength(pw)}catch(e){return 0}}
+
+/* ---------- 解锁 / 创建 ---------- */
+function initLock(){
+  const existed=hasVault();
+  $('confirmWrap').classList.toggle('hidden',existed);
+  $('lockTitle').textContent=existed?'欢迎回来':'创建你的密码库';
+  $('lockDesc').textContent=existed?'输入主密码，解锁这台设备上的密码':'设置主密码，它只存在于你的记忆里';
+  $('lockBtn').textContent=existed?'解锁密码库':'创建密码库';
+  $('lockErr').textContent='';$('masterInput').value='';$('confirmInput').value='';
+}
+function doLock(){
+  if(!wasmReady){toast('加密引擎加载中…');return}
+  const master=$('masterInput').value,existed=hasVault(),err=$('lockErr');
+  if(master.length<8){err.textContent='主密码至少需要 8 个字符';return}
+  try{
+    if(existed){
+      entries=JSON.parse(wasm.unlockVault(master,getVault()));
+    }else{
+      if(master!==$('confirmInput').value){err.textContent='两次输入的主密码不一致';return}
+      setVault(wasm.createVault(master));entries=[];
+    }
+    err.textContent='';$('lockScreen').classList.add('hidden');$('app').classList.remove('hidden');renderList();
+  }catch(e){err.textContent=String(e&&e.message?e.message:e)}
+}
+function doLockApp(){
+  if(!confirm('确定锁定密码库？'))return;
+  try{wasm.lockVault()}catch(e){}
+  entries=[];$('app').classList.add('hidden');$('lockScreen').classList.remove('hidden');initLock();
+}
+
+/* ---------- 列表 ---------- */
+function renderList(){
+  const q=$('searchInput').value.trim().toLowerCase();
+  const list=q?entries.filter(e=>e.title.toLowerCase().includes(q)||e.username.toLowerCase().includes(q)):entries;
+  const el=$('list');
+  if(!list.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">🔐</div>'+(q?'没有匹配的密码':'还没有密码记录<br>点右下角 + 添加第一条')+'</div>';return;
+  }
+  el.innerHTML='<div class="list-head"><span>全部密码 · '+list.length+' 条</span><span>🔒 本地加密</span></div>'+
+    list.map(e=>{
+      const s=strengthOf(e.password);let dots='';
+      for(let i=1;i<=4;i++)dots+='<span class="dot '+(i<=s?'s'+s:'')+'"></span>';
+      return '<div class="entry" data-id="'+esc(e.id)+'">'+
+        '<div class="avatar" style="background:'+avatarColor(e.title)+'">'+avatarText(e.title)+'</div>'+
+        '<div class="entry-main"><div class="entry-title">'+esc(e.title)+'</div>'+
+        '<div class="entry-sub">'+esc(e.username||'—')+'</div><div class="strength-dots">'+dots+'</div></div></div>';
+    }).join('');
+}
+
+/* ---------- 编辑 ---------- */
+function openEditor(id){
+  editingId=id;
+  if(id){
+    const e=entries.find(x=>x.id===id);if(!e)return;
+    $('editorTitle').textContent='编辑密码';$('fTitle').value=e.title;$('fUser').value=e.username;
+    $('fPass').value=e.password;$('fUrl').value=e.url;$('fNotes').value=e.notes;
+    $('deleteBtn').classList.remove('hidden');
+  }else{
+    $('editorTitle').textContent='新增密码';$('fTitle').value='';$('fUser').value='';$('fPass').value='';
+    $('fUrl').value='';$('fNotes').value='';$('deleteBtn').classList.add('hidden');
+  }
+  updateStrength();$('editorMask').classList.remove('hidden');
+}
+function closeEditor(){$('editorMask').classList.add('hidden')}
+function updateStrength(){
+  const s=strengthOf($('fPass').value),bars=$('strengthBar').children;
+  const cls=s<=1?'on-low':(s===2?'on-mid':'on');
+  for(let i=0;i<4;i++)bars[i].className=i<s?cls:'';
+}
+function genPassword(){
+  try{$('fPass').value=wasm.generatePassword(20,true,true,true,true);updateStrength();toast('已生成 20 位强密码')}
+  catch(e){toast(String(e&&e.message?e.message:e))}
+}
+function saveEntry(){
+  const entry={id:editingId||'',title:$('fTitle').value.trim(),username:$('fUser').value.trim(),
+    password:$('fPass').value,url:$('fUrl').value.trim(),notes:$('fNotes').value.trim(),updated_at:0};
+  if(!entry.title){toast('标题不能为空');return}
+  try{
+    const vaultJson=editingId?wasm.updateEntry(JSON.stringify(entry)):wasm.addEntry(JSON.stringify(entry));
+    setVault(vaultJson);entries=JSON.parse(wasm.listEntries());closeEditor();renderList();toast('已保存（本地加密）');
+  }catch(e){toast(String(e&&e.message?e.message:e))}
+}
+function deleteEntry(){
+  if(!editingId||!confirm('确定删除这条密码？'))return;
+  try{setVault(wasm.removeEntry(editingId));entries=JSON.parse(wasm.listEntries());closeEditor();renderList();toast('已删除')}
+  catch(e){toast(String(e&&e.message?e.message:e))}
+}
+
+/* ---------- 复制 ---------- */
+function copyText(text){
+  if(!text){toast('内容为空');return}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>toast('已复制'),()=>fallbackCopy(text));
+  }else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');toast('已复制')}catch(e){toast('复制失败')}
+  document.body.removeChild(ta);
+}
+
+/* 列表点击 -> 编辑（事件委托） */
+$('list').addEventListener('click',function(ev){
+  const card=ev.target.closest('.entry');
+  if(card)openEditor(card.dataset.id);
+});
+
+/* ---------- 启动 ---------- */
+async function boot(){
+  try{await wasm();wasmReady=true}
+  catch(e){$('lockErr').textContent='加密引擎加载失败：'+e;return}
+  initLock();
+}
+boot();
+</script>
+</body>
+</html>

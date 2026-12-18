@@ -1,0 +1,161 @@
+import { LineEdit, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+component BigButton inherits Rectangle {
+    in property <string> label;
+    in property <color> bg: #5b7cfa;
+    callback clicked;
+    height: 46px;
+    border-radius: 10px;
+    background: root.bg;
+    Text {
+        text: root.label;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component CheckWindow inherits Window {
+    width: 520px;
+    height: 560px;
+    title: "LocalVault - 找回主密码";
+    background: #0d1117;
+
+    in-out property <string> candidate: "";
+    in-out property <bool> show-password: false;
+    in-out property <string> result-text: "";
+    in-out property <color> result-color: #8b949e;
+    in-out property <int> attempts: 0;
+    in-out property <string> vault-path: "";
+
+    callback request-check();
+    callback request-quit();
+
+    // 渐变背景
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(135deg, #111a2e 0%, #0d1117 55%, #12162a 100%);
+    }
+
+    VerticalBox {
+        padding: 32px;
+        spacing: 16px;
+
+        // 品牌标题
+        VerticalBox {
+            spacing: 6px;
+            HorizontalBox {
+                spacing: 10px;
+                alignment: LayoutAlignment.center;
+                Rectangle {
+                    width: 34px; height: 34px; border-radius: 9px; background: #5b7cfa;
+                    Text { text: "🔒"; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                Text {
+                    text: "找回主密码";
+                    color: #f0f6fc;
+                    font-size: 22px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: "逐个验证你还记得的候选密码。输错不会损坏密码库。";
+                color: #8b949e;
+                font-size: 12px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        // 输入卡片
+        Rectangle {
+            border-radius: 12px;
+            background: #161b26;
+            VerticalBox {
+                padding: 20px;
+                spacing: 14px;
+                Text { text: "候选主密码"; color: #c9d1d9; font-size: 13px; font-weight: 600; }
+                LineEdit {
+                    height: 42px;
+                    placeholder-text: "输入你怀疑的密码";
+                    input-type: root.show-password ? text : password;
+                    text <=> root.candidate;
+                    accepted => { root.request-check(); }
+                }
+                HorizontalBox {
+                    spacing: 10px;
+                    Text {
+                        text: "👁 显示密码";
+                        color: #7d8590;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 34px; height: 18px; border-radius: 9px;
+                        background: root.show-password ? #5b7cfa : #30363d;
+                        TouchArea { clicked => { root.show-password = !root.show-password; } }
+                    }
+                }
+            }
+        }
+
+        BigButton {
+            label: "验证密码";
+            clicked => { root.request-check(); }
+        }
+
+        // 结果区
+        Rectangle {
+            min-height: 96px;
+            border-radius: 12px;
+            background: #121722;
+            VerticalBox {
+                padding: 16px;
+                spacing: 8px;
+                Text {
+                    text: root.result-text;
+                    color: root.result-color;
+                    font-size: 15px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.attempts > 0 ? "已尝试 " + root.attempts + " 次" : "尚未开始";
+                    color: #6e7681;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // 底部说明
+        VerticalBox {
+            spacing: 4px;
+            Text {
+                text: "🔐 密码不回显、不保存、不上传，只在内存中短暂使用。";
+                color: #6e7681;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "密码库: " + root.vault-path;
+                color: #484f58;
+                font-size: 10px;
+                wrap: word-wrap;
+            }
+            BigButton {
+                label: "关闭窗口";
+                bg: #21262d;
+                height: 38px;
+                clicked => { root.request-quit(); }
+            }
+        }
+    }
+}

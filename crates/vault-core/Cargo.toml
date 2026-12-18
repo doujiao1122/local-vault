@@ -1,0 +1,14 @@
+[package]
+name = "vault-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description.workspace = true
+
+[dependencies]
+argon2.workspace = true
+aes-gcm.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true

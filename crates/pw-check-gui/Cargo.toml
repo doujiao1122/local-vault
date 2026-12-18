@@ -1,0 +1,13 @@
+[package]
+name = "pw-check-gui"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+description = "图形界面主密码验证器（只读）"
+
+[dependencies]
+vault-core = { path = "../vault-core" }
+slint = { version = "1", default-features = false, features = ["compat-1-18", "backend-winit", "renderer-software"] }
+
+[build-dependencies]
+slint-build = "1"

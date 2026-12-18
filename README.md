@@ -1,0 +1,65 @@
+# Local Vault — 纯本地离线密码库
+
+一个**运行时零网络请求**的密码管理器：Rust 核心负责加密与存储，Slint 负责界面，一套代码可跨 Windows / macOS / Linux / Android / iOS。
+
+## 特性
+
+- 主密码解锁，主密码本身**永不写入磁盘**
+- Argon2id（64 MiB / 3 轮 / 4 并行）派生 32 字节密钥
+- AES-256-GCM 加密整个密码库，随机盐 + 每次保存随机 nonce
+- 原子写入（临时文件 + 重命名），避免崩溃导致文件损坏
+- 5 分钟无操作自动锁定，锁定后清除内存中的密钥和明文条目
+- 本地 CSPRNG 生成强密码（保证每类字符至少一个）
+- 一键复制密码到剪贴板
+- 标题/用户名搜索，侧栏「最近添加」排序
+- 密码强度实时指示器（4 段）
+- 彩色首字母头像自动分配
+- 三栏式现代深色界面：蓝紫渐变品牌、统一搜索栏、卡片式条目、语义化密码强度条、分区标签、本地加密状态胶囊；设计语言参考 Bitwarden（2025 改版）、KeePassXC、Padloc、Keyguard 等 GitHub 高星同类项目
+- 全部数据只存本地文件，代码中没有任何网络调用
+- 附赠主密码找回工具（命令行版 + 图形版），只读验证候选密码，不破解、不联网
+
+## 目录结构
+
+```
+local-vault/
+├── crates/
+│   ├── vault-core/     # 纯逻辑：加密、存储、密码生成（无 UI、无网络依赖）
+│   ├── vault-ui/       # Slint 界面 + 桌面入口
+│   ├── vault-wasm/     # WASM 绑定，供手机端 WebView 调用
+│   └── pw-check-gui/   # 图形版主密码验证器（只读）
+├── mobile/             # Android 手机端（Capacitor + Rust/WASM 核心）
+│   ├── www/            # 响应式手机界面
+│   └── android/        # Android 工程
+├── LocalVault.exe      # 主程序（Windows 桌面版）
+├── LocalVault-手机.apk # Android 手机端安装包
+├── CheckMasterPassword.exe  # 命令行版密码验证器
+├── 找回密码-图形版.exe      # 图形版密码验证器
+├── 手机端说明.md
+├── 找回密码说明.md
+├── .cargo/config.toml  # 离线构建配置（vendor 源）
+├── BUILD.md            # 构建与跨端说明
+└── README.md
+```
+
+> 依赖未随仓库分发（含 2.7 万个文件）。想从源码离线构建，先联网执行一次
+> `cargo vendor`，详情见 [BUILD.md](BUILD.md)。仓库已附带可直接运行的成品。
+
+## 默认存储位置
+
+| 平台 | 路径 |
+|---|---|
+| Windows | `%LOCALAPPDATA%\local-vault\vault.json` |
+| macOS | `~/Library/Application Support/local-vault/vault.json` |
+| Linux | `$XDG_DATA_HOME/local-vault/vault.json`（默认 `~/.local/share`） |
+
+## 安全边界（请务必理解）
+
+1. **主密码忘了无法找回**。没有后门、没有重置接口。
+2. 密码库文件是加密的，但**文件本身不隐藏**。任何能读到你用户目录的程序都能拿到密文，破解难度取决于主密码强度。
+3. 自动锁定只清除进程内存，无法防御键盘记录器或系统级恶意软件。
+4. 复制到剪贴板后，剪贴板内容由操作系统管理，其他程序可能读取。
+5. 建议定期手动备份 `vault.json` 到加密U盘或可信位置。本 App 不会自动同步到任何云端。
+
+## 构建
+
+见 [BUILD.md](BUILD.md)。

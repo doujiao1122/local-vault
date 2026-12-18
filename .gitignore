@@ -1,0 +1,31 @@
+# 构建产物 / 缓存（体积大、可重新生成）
+/target/
+**/target/
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/.idea/
+mobile/android/local.properties
+*.log
+
+# 依赖源码（用 cargo vendor 可再生成，不进版本库）
+/vendor/
+
+# 本地临时工具链
+.tmp_*/
+.tmp_*/
+
+# 敏感数据：加密密码库与备份，绝不入库
+/backups/
+vault.json
+vault-*.json
+*.json.bak
+
+# 调试截图与编辑器工程文件
+/ref_screenshots/
+*.miora
+
+# 系统文件
+.DS_Store
+Thumbs.db
