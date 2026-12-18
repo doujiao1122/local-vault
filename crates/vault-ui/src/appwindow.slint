@@ -1,5 +1,51 @@
 import { LineEdit, ListView, TextEdit, VerticalBox, HorizontalBox, ScrollView, SpinBox } from "std-widgets.slint";
 
+// ============================================================
+// Design Tokens —— 借鉴 slintcn / shadcn 的 token 体系
+// 所有颜色、圆角集中管理，保证组件风格统一
+// ============================================================
+global Theme {
+    // 背景层级
+    in property <color> bg-app: #0a0e15;
+    in property <color> bg-bar: #0d121b;
+    in property <color> bg-side: #0b1018;
+    in property <color> bg-panel: #0e1420;
+    in property <color> bg-card: #111827;
+    in property <color> bg-surface: #151c28;
+    in property <color> bg-surface-hover: #1b2434;
+    in property <color> bg-inset: #101722;
+    in property <color> bg-selected: #1a2540;
+
+    // 边框
+    in property <color> border-subtle: #1c2431;
+    in property <color> border-default: #28334a;
+    in property <color> border-strong: #4a63b8;
+
+    // 前景文字
+    in property <color> fg-primary: #f4f7fc;
+    in property <color> fg-secondary: #9aa7ba;
+    in property <color> fg-muted: #71809a;
+    in property <color> fg-faint: #55627a;
+
+    // 品牌蓝紫
+    in property <color> brand-1: #4f7cff;
+    in property <color> brand-2: #6d5efc;
+    in property <color> brand-3: #8b5cf6;
+    in property <color> brand-soft: #1e2a47;
+    in property <color> brand-fg: #a9c0ff;
+
+    // 语义色
+    in property <color> success: #3fb950;
+    in property <color> warning: #d29922;
+    in property <color> danger: #f85149;
+
+    // 圆角
+    in property <length> radius-sm: 8px;
+    in property <length> radius-md: 11px;
+    in property <length> radius-lg: 16px;
+    in property <length> radius-pill: 999px;
+}
+
 export struct UiEntry {
     id: string,
     title: string,
@@ -20,7 +66,7 @@ component BrandMark inherits Rectangle {
     width: root.size;
     height: root.size;
     border-radius: root.size * 0.28;
-    background: @linear-gradient(135deg, #4f7cff 0%, #8b5cf6 100%);
+    background: @linear-gradient(135deg, Theme.brand-1 0%, Theme.brand-3 100%);
     Text {
         text: "◆";
         color: #ffffff;
@@ -32,10 +78,14 @@ component BrandMark inherits Rectangle {
 
 component PrimaryButton inherits Rectangle {
     in property <string> label;
+    in property <bool> enabled: true;
     callback clicked;
     height: 44px;
-    border-radius: 11px;
-    background: @linear-gradient(120deg, #4f7cff 0%, #6d5efc 100%);
+    border-radius: Theme.radius-md;
+    background: root.enabled
+        ? @linear-gradient(120deg, Theme.brand-1 0%, Theme.brand-2 100%)
+        : #2b3446;
+    opacity: root.enabled ? 1 : 0.6;
     Text {
         text: root.label;
         color: #ffffff;
@@ -44,17 +94,21 @@ component PrimaryButton inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    TouchArea { clicked => { root.clicked(); } }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 component GhostButton inherits Rectangle {
     in property <string> label;
-    in property <color> fg: #aab6c8;
-    in property <color> bg: #1a2130;
+    in property <color> fg: Theme.fg-secondary;
+    in property <color> bg: Theme.bg-surface;
     callback clicked;
     height: 34px;
-    border-radius: 9px;
-    background: root.bg;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover ? Theme.bg-surface-hover : root.bg;
     Text {
         text: root.label;
         color: root.fg;
@@ -63,7 +117,33 @@ component GhostButton inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
-    TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 统一的输入框容器：自绘边框 + 内嵌 LineEdit，风格与卡片一致
+component InputBox inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> password: false;
+    in property <length> field-height: 42px;
+    callback accepted;
+    height: root.field-height;
+    background: Theme.bg-inset;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-default : Theme.border-subtle;
+    border-radius: Theme.radius-md;
+    HorizontalBox { padding-left: 14px; padding-right: 14px;
+        LineEdit {
+            text <=> root.text;
+            placeholder-text: root.placeholder;
+            input-type: root.password ? InputType.password : InputType.text;
+            accepted => { root.accepted(); }
+        }
+    }
+    ta := TouchArea { mouse-cursor: MouseCursor.text; }
 }
 
 component NavItem inherits Rectangle {
@@ -73,8 +153,8 @@ component NavItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked;
     height: 42px;
-    border-radius: 10px;
-    background: root.active ? #1c2740 : #00000000;
+    border-radius: Theme.radius-md;
+    background: root.active ? Theme.bg-selected : (ta.has-hover ? #131b28 : #00000000);
     HorizontalBox {
         spacing: 12px;
         padding-left: 12px;
@@ -84,7 +164,7 @@ component NavItem inherits Rectangle {
             width: 22px;
             Text {
                 text: root.glyph;
-                color: root.active ? #7d9dff : #76839a;
+                color: root.active ? Theme.brand-fg : Theme.fg-muted;
                 font-size: 15px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -92,7 +172,7 @@ component NavItem inherits Rectangle {
         }
         Text {
             text: root.label;
-            color: root.active ? #eef3fb : #9aa7ba;
+            color: root.active ? Theme.fg-primary : Theme.fg-secondary;
             font-size: 13px;
             font-weight: root.active ? 600 : 400;
             vertical-alignment: center;
@@ -100,12 +180,15 @@ component NavItem inherits Rectangle {
         Rectangle { horizontal-stretch: 1; }
         if root.count != "" : Text {
             text: root.count;
-            color: root.active ? #7d9dff : #5e6b80;
+            color: root.active ? Theme.brand-fg : Theme.fg-faint;
             font-size: 11px;
             vertical-alignment: center;
         }
     }
-    TouchArea { clicked => { root.clicked(); } }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 component StrengthBar inherits Rectangle {
@@ -114,22 +197,22 @@ component StrengthBar inherits Rectangle {
     HorizontalBox {
         spacing: 5px;
         Rectangle {
-            background: root.score >= 1 ? (root.score == 1 ? #f85149 : (root.score == 2 ? #d29922 : #3fb950)) : #242c3a;
+            background: root.score >= 1 ? (root.score == 1 ? Theme.danger : (root.score == 2 ? Theme.warning : Theme.success)) : #242c3a;
             border-radius: 3px;
             horizontal-stretch: 1;
         }
         Rectangle {
-            background: root.score >= 2 ? (root.score == 2 ? #d29922 : #3fb950) : #242c3a;
+            background: root.score >= 2 ? (root.score == 2 ? Theme.warning : Theme.success) : #242c3a;
             border-radius: 3px;
             horizontal-stretch: 1;
         }
         Rectangle {
-            background: root.score >= 3 ? #3fb950 : #242c3a;
+            background: root.score >= 3 ? Theme.success : #242c3a;
             border-radius: 3px;
             horizontal-stretch: 1;
         }
         Rectangle {
-            background: root.score >= 4 ? #3fb950 : #242c3a;
+            background: root.score >= 4 ? Theme.success : #242c3a;
             border-radius: 3px;
             horizontal-stretch: 1;
         }
@@ -140,16 +223,37 @@ component SectionLabel inherits Rectangle {
     in property <string> label;
     height: 20px;
     HorizontalBox { spacing: 8px; alignment: start;
-        Rectangle { width: 3px; height: 13px; border-radius: 2px; background: #6d5efc; }
-        Text { text: root.label; color: #8b9ab0; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+        Rectangle { width: 3px; height: 13px; border-radius: 2px; background: Theme.brand-2; }
+        Text { text: root.label; color: Theme.fg-secondary; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+// 通用信息卡片（侧栏/空状态复用）
+component InfoCard inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> glyph;
+    background: Theme.bg-inset;
+    border-width: 1px;
+    border-color: Theme.border-default;
+    border-radius: 12px;
+    VerticalBox { spacing: 8px; padding: 14px;
+        HorizontalBox { spacing: 7px; alignment: start;
+            Text { text: root.glyph; color: Theme.brand-3; font-size: 13px; }
+            Text { text: root.title; color: Theme.fg-primary; font-size: 12px; font-weight: 700; }
+        }
+        Text { text: root.body; color: Theme.fg-secondary; font-size: 11px; wrap: word-wrap; }
     }
 }
 
 export component AppWindow inherits Window {
-    width: 1220px;
-    height: 780px;
+    // 可自由缩放：弹性初始尺寸 + 最小尺寸约束
+    min-width: 900px;
+    min-height: 620px;
+    preferred-width: 1280px;
+    preferred-height: 800px;
     title: "Local Vault - 离线密码库";
-    background: #0a0e15;
+    background: Theme.bg-app;
 
     in property <[UiEntry]> entries: [];
     in property <[UiEntry]> filtered-entries: [];
@@ -198,55 +302,53 @@ export component AppWindow inherits Window {
             HorizontalBox { alignment: center;
                 Rectangle {
                     width: 452px;
-                    background: #111827;
+                    background: Theme.bg-card;
                     border-width: 1px;
-                    border-color: #263149;
-                    border-radius: 20px;
+                    border-color: Theme.border-default;
+                    border-radius: Theme.radius-lg;
                     VerticalBox { spacing: 0px; padding: 38px;
                         HorizontalBox { spacing: 15px; alignment: center;
                             BrandMark { size: 52px; }
                             VerticalBox { spacing: 3px; alignment: center;
-                                Text { text: "LOCAL VAULT"; color: #f4f7fc; font-size: 21px; font-weight: 700; }
-                                Text { text: "离线加密 · 仅存本机"; color: #8795ab; font-size: 11px; }
+                                Text { text: "LOCAL VAULT"; color: Theme.fg-primary; font-size: 21px; font-weight: 700; }
+                                Text { text: "离线加密 · 仅存本机"; color: Theme.fg-secondary; font-size: 11px; }
                             }
                         }
                         Rectangle { height: 34px; }
                         Text {
                             text: root.vault-exists ? "欢迎回来" : "创建你的密码库";
-                            color: #f0f5fc;
+                            color: Theme.fg-primary;
                             font-size: 24px;
                             font-weight: 700;
                         }
                         Rectangle { height: 8px; }
                         Text {
                             text: root.vault-exists ? "输入主密码，解锁这台设备上的密码" : "设置主密码，它只存在于你的记忆里";
-                            color: #93a1b6;
+                            color: Theme.fg-secondary;
                             font-size: 13px;
                         }
                         Rectangle { height: 30px; }
-                        Text { text: "主 密 码"; color: #aeb9cb; font-size: 11px; font-weight: 700; }
+                        Text { text: "主 密 码"; color: Theme.fg-secondary; font-size: 11px; font-weight: 700; }
                         Rectangle { height: 8px; }
-                        LineEdit {
-                            height: 44px;
-                            placeholder-text: "至少 8 个字符";
-                            input-type: password;
+                        InputBox {
+                            placeholder: "至少 8 个字符";
+                            password: true;
                             text <=> root.master-input;
                             accepted => { root.try-submit(); }
                         }
                         if !root.vault-exists : Rectangle { height: 16px; }
-                        if !root.vault-exists : Text { text: "确 认 主 密 码"; color: #aeb9cb; font-size: 11px; font-weight: 700; }
+                        if !root.vault-exists : Text { text: "确 认 主 密 码"; color: Theme.fg-secondary; font-size: 11px; font-weight: 700; }
                         if !root.vault-exists : Rectangle { height: 8px; }
-                        if !root.vault-exists : LineEdit {
-                            height: 44px;
-                            placeholder-text: "再次输入主密码";
-                            input-type: password;
+                        if !root.vault-exists : InputBox {
+                            placeholder: "再次输入主密码";
+                            password: true;
                             text <=> root.confirm-input;
                             accepted => { root.try-submit(); }
                         }
                         Rectangle { height: 14px; }
                         Text {
                             text: root.error-text;
-                            color: #ff7b72;
+                            color: Theme.danger;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
@@ -258,8 +360,8 @@ export component AppWindow inherits Window {
                         }
                         Rectangle { height: 22px; }
                         HorizontalBox { spacing: 8px; alignment: center;
-                            Text { text: "🔒"; color: #6d7c93; font-size: 12px; }
-                            Text { text: "端到端本地加密 · 无账号 · 无网络 · 无后门"; color: #6b7a90; font-size: 11px; }
+                            Text { text: "🔒"; color: Theme.fg-faint; font-size: 12px; }
+                            Text { text: "端到端本地加密 · 无账号 · 无网络 · 无后门"; color: Theme.fg-faint; font-size: 11px; }
                         }
                     }
                 }
@@ -267,7 +369,7 @@ export component AppWindow inherits Window {
             Rectangle { height: 26px; }
             Text {
                 text: root.status-message;
-                color: #55627a;
+                color: Theme.fg-faint;
                 font-size: 11px;
                 horizontal-alignment: center;
             }
@@ -281,27 +383,29 @@ export component AppWindow inherits Window {
         // ---------- 顶部工具栏 ----------
         Rectangle {
             height: 64px;
-            background: #0d121b;
+            background: Theme.bg-bar;
             HorizontalBox {
                 spacing: 16px;
                 padding-left: 20px;
                 padding-right: 20px;
                 alignment: start;
                 BrandMark { size: 30px; }
-                Text { text: "LOCAL VAULT"; color: #eef3fb; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                Text { text: "LOCAL VAULT"; color: Theme.fg-primary; font-size: 14px; font-weight: 700; vertical-alignment: center; }
                 Rectangle { width: 12px; }
-                Rectangle { width: 1px; height: 24px; background: #232c3b; }
+                Rectangle { width: 1px; height: 24px; background: Theme.border-default; }
                 Rectangle { width: 12px; }
-                // 统一搜索栏
+                // 弹性搜索栏：随窗口宽度伸展
                 Rectangle {
-                    width: 440px;
+                    min-width: 220px;
+                    max-width: 620px;
                     height: 38px;
-                    background: #151c28;
+                    horizontal-stretch: 1;
+                    background: Theme.bg-surface;
                     border-width: 1px;
-                    border-color: #28334a;
-                    border-radius: 10px;
+                    border-color: Theme.border-default;
+                    border-radius: Theme.radius-md;
                     HorizontalBox { spacing: 9px; padding-left: 13px; padding-right: 10px; alignment: start;
-                        Text { text: "⌕"; color: #7c8aa1; font-size: 18px; vertical-alignment: center; }
+                        Text { text: "⌕"; color: Theme.fg-muted; font-size: 18px; vertical-alignment: center; }
                         LineEdit {
                             placeholder-text: "搜索标题、账号…";
                             text <=> root.search-query;
@@ -313,36 +417,38 @@ export component AppWindow inherits Window {
                 // 状态胶囊
                 Rectangle {
                     height: 28px;
-                    border-radius: 14px;
+                    border-radius: Theme.radius-pill;
                     background: #13251e;
                     border-width: 1px;
                     border-color: #1d4030;
                     HorizontalBox { spacing: 6px; padding-left: 12px; padding-right: 12px; alignment: center;
-                        Text { text: "●"; color: #3fb950; font-size: 9px; vertical-alignment: center; }
+                        Text { text: "●"; color: Theme.success; font-size: 9px; vertical-alignment: center; }
                         Text { text: "本地加密 · 不联网"; color: #7fd39a; font-size: 11px; vertical-alignment: center; }
                     }
                 }
                 GhostButton {
                     label: "🔒 锁定";
-                    fg: #c3cede;
-                    bg: #1b2331;
+                    fg: Theme.fg-primary;
+                    bg: Theme.bg-surface;
                     width: 84px;
                     clicked => { root.request-lock(); }
                 }
             }
-            Rectangle { height: 1px; background: #1c2431; }
+            Rectangle { height: 1px; background: Theme.border-subtle; }
         }
 
-        // ---------- 三栏内容 ----------
+        // ---------- 三栏内容（弹性列宽，随窗口缩放）----------
         HorizontalBox {
             spacing: 0px;
 
             // 左侧导航
             Rectangle {
-                width: 202px;
-                background: #0b1018;
+                min-width: 188px;
+                max-width: 240px;
+                horizontal-stretch: 0.2;
+                background: Theme.bg-side;
                 VerticalBox { spacing: 8px; padding: 16px;
-                    Text { text: "密 码 库"; color: #63718a; font-size: 10px; font-weight: 700; }
+                    Text { text: "密 码 库"; color: Theme.fg-faint; font-size: 10px; font-weight: 700; }
                     Rectangle { height: 6px; }
                     NavItem { label: "全部密码"; glyph: "▦"; count: "" + root.total-count;
                         active: root.nav-mode == "all";
@@ -355,9 +461,9 @@ export component AppWindow inherits Window {
                     NavItem { label: "导入 CSV"; glyph: "⇩"; active: false;
                         clicked => { root.request-import(); } }
                     Rectangle { height: 12px; }
-                    Rectangle { height: 1px; background: #1a2230; }
+                    Rectangle { height: 1px; background: Theme.border-subtle; }
                     Rectangle { height: 12px; }
-                    Text { text: "工 具"; color: #63718a; font-size: 10px; font-weight: 700; }
+                    Text { text: "工 具"; color: Theme.fg-faint; font-size: 10px; font-weight: 700; }
                     Rectangle { height: 4px; }
                     NavItem { label: "新建条目"; glyph: "+"; active: false;
                         clicked => {
@@ -366,63 +472,56 @@ export component AppWindow inherits Window {
                             root.error-text = "";
                         } }
                     Rectangle { vertical-stretch: 1; }
-                    Rectangle {
-                        background: #121a27;
-                        border-width: 1px;
-                        border-color: #222d40;
-                        border-radius: 12px;
-                        VerticalBox { spacing: 8px; padding: 14px;
-                            HorizontalBox { spacing: 7px; alignment: start;
-                                Text { text: "✦"; color: #8b7cff; font-size: 13px; }
-                                Text { text: "本地优先"; color: #c3cede; font-size: 12px; font-weight: 700; }
-                            }
-                            Text { text: "所有数据只存在这台设备，加密后写入本地文件，绝不上传。"; color: #8290a5; font-size: 11px; wrap: word-wrap; }
-                        }
+                    InfoCard {
+                        glyph: "✦";
+                        title: "本地优先";
+                        body: "所有数据只存在这台设备，加密后写入本地文件，绝不上传。";
                     }
                 }
             }
 
             // 中间列表
             Rectangle {
-                width: 348px;
-                background: #0e1420;
+                min-width: 300px;
+                horizontal-stretch: 1.2;
+                background: Theme.bg-panel;
                 VerticalBox { spacing: 12px; padding: 18px;
                     HorizontalBox { spacing: 8px; alignment: start;
                         VerticalBox { spacing: 4px;
-                            Text { text: root.nav-mode == "recent" ? "最近添加" : "全部密码"; color: #eef3fb; font-size: 16px; font-weight: 700; }
-                            Text { text: root.total-count + " 个条目 · 已加密保存"; color: #71809a; font-size: 11px; }
+                            Text { text: root.nav-mode == "recent" ? "最近添加" : "全部密码"; color: Theme.fg-primary; font-size: 16px; font-weight: 700; }
+                            Text { text: root.total-count + " 个条目 · 已加密保存"; color: Theme.fg-muted; font-size: 11px; }
                         }
                         Rectangle { horizontal-stretch: 1; }
-                        GhostButton { label: "+ 新建"; fg: #a9c0ff; bg: #1e2a47; width: 68px;
+                        GhostButton { label: "+ 新建"; fg: Theme.brand-fg; bg: Theme.brand-soft; width: 68px;
                             clicked => {
                                 root.editing = { id: "", title: "", username: "", password: "", url: "", notes: "", avatar: "", avatar-color: #5b7cfa, strength: 0, sort-key: 0 };
                                 root.show-password = false;
                                 root.error-text = "";
                             } }
                     }
-                    Rectangle { height: 1px; background: #1c2431; }
+                    Rectangle { height: 1px; background: Theme.border-subtle; }
                     if root.filtered-entries.length == 0 : Rectangle {
-                        background: #121a27;
+                        background: Theme.bg-inset;
                         border-width: 1px;
-                        border-color: #222d40;
+                        border-color: Theme.border-default;
                         border-radius: 14px;
                         VerticalBox { spacing: 12px; alignment: center; padding: 28px;
                             Rectangle {
                                 width: 56px; height: 56px; border-radius: 16px;
                                 background: #1a2336;
-                                Text { text: "◇"; color: #8b7cff; font-size: 28px; horizontal-alignment: center; vertical-alignment: center; }
+                                Text { text: "◇"; color: Theme.brand-3; font-size: 28px; horizontal-alignment: center; vertical-alignment: center; }
                             }
-                            Text { text: "这里还没有密码"; color: #e2eaf6; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
-                            Text { text: "点击「新建」添加第一条账号"; color: #8290a5; font-size: 11px; horizontal-alignment: center; }
+                            Text { text: "这里还没有密码"; color: Theme.fg-primary; font-size: 14px; font-weight: 700; horizontal-alignment: center; }
+                            Text { text: "点击「新建」添加第一条账号"; color: Theme.fg-secondary; font-size: 11px; horizontal-alignment: center; }
                         }
                     }
                     ListView {
                         for entry in root.filtered-entries : Rectangle {
                             height: 72px;
-                            background: entry.id == root.editing.id ? #1a2540 : #131b28;
+                            background: entry.id == root.editing.id ? Theme.bg-selected : Theme.bg-card;
                             border-width: 1px;
-                            border-color: entry.id == root.editing.id ? #4a63b8 : #232d3e;
-                            border-radius: 12px;
+                            border-color: entry.id == root.editing.id ? Theme.border-strong : Theme.border-default;
+                            border-radius: Theme.radius-md;
                             HorizontalBox {
                                 spacing: 13px;
                                 padding: 12px;
@@ -430,7 +529,7 @@ export component AppWindow inherits Window {
                                 Rectangle {
                                     width: 44px; height: 44px;
                                     background: entry.avatar-color;
-                                    border-radius: 12px;
+                                    border-radius: Theme.radius-md;
                                     Text {
                                         text: entry.avatar;
                                         color: #ffffff;
@@ -441,17 +540,20 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 VerticalBox { spacing: 5px; alignment: center;
-                                    Text { text: entry.title; color: #eef3fb; font-size: 13px; font-weight: 600; }
-                                    Text { text: entry.username; color: #8593a8; font-size: 11px; }
+                                    Text { text: entry.title; color: Theme.fg-primary; font-size: 13px; font-weight: 600; }
+                                    Text { text: entry.username; color: Theme.fg-secondary; font-size: 11px; }
                                 }
                                 Rectangle { horizontal-stretch: 1; }
                                 Rectangle {
                                     width: 8px; height: 8px; border-radius: 4px;
-                                    background: entry.strength >= 4 ? #3fb950 : (entry.strength == 3 ? #58a6ff : (entry.strength == 2 ? #d29922 : #f85149));
+                                    background: entry.strength >= 4 ? Theme.success : (entry.strength == 3 ? #58a6ff : (entry.strength == 2 ? Theme.warning : Theme.danger));
                                 }
-                                Text { text: "›"; color: #5e6b80; font-size: 22px; vertical-alignment: center; }
+                                Text { text: "›"; color: Theme.fg-faint; font-size: 22px; vertical-alignment: center; }
                             }
-                            TouchArea { clicked => { root.request-select(entry.id); } }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.request-select(entry.id); }
+                            }
                         }
                     }
                 }
@@ -459,7 +561,9 @@ export component AppWindow inherits Window {
 
             // 右侧详情
             Rectangle {
-                background: #0a0e15;
+                min-width: 360px;
+                horizontal-stretch: 2;
+                background: Theme.bg-app;
                 VerticalBox { spacing: 14px; padding: 24px;
                     HorizontalBox { spacing: 15px; alignment: start;
                         Rectangle {
@@ -478,13 +582,13 @@ export component AppWindow inherits Window {
                         VerticalBox { spacing: 4px; alignment: center;
                             Text {
                                 text: root.editing.id == "" ? "新建密码" : root.editing.title;
-                                color: #f4f7fc;
+                                color: Theme.fg-primary;
                                 font-size: 20px;
                                 font-weight: 700;
                             }
                             Text {
                                 text: root.editing.id == "" ? "填写信息后点击保存" : "已加密保存于本机";
-                                color: #8593a8;
+                                color: Theme.fg-secondary;
                                 font-size: 11px;
                             }
                         }
@@ -497,22 +601,22 @@ export component AppWindow inherits Window {
                             SectionLabel { label: "登录信息"; }
                             Rectangle { height: 2px; }
 
-                            Text { text: "标题"; color: #8795ab; font-size: 11px; }
-                            LineEdit { height: 38px; placeholder-text: "例如：GitHub"; text <=> root.editing.title; }
+                            Text { text: "标题"; color: Theme.fg-secondary; font-size: 11px; }
+                            InputBox { placeholder: "例如：GitHub"; text <=> root.editing.title; }
 
-                            Text { text: "用户名 / 邮箱"; color: #8795ab; font-size: 11px; }
+                            Text { text: "用户名 / 邮箱"; color: Theme.fg-secondary; font-size: 11px; }
                             HorizontalBox { spacing: 8px;
-                                LineEdit { height: 38px; placeholder-text: "name@example.com"; text <=> root.editing.username; }
+                                InputBox { placeholder: "name@example.com"; text <=> root.editing.username; horizontal-stretch: 1; }
                                 GhostButton { label: "复制"; width: 52px; clicked => { root.request-copy(root.editing.username); } }
                             }
 
-                            Text { text: "密码"; color: #8795ab; font-size: 11px; }
+                            Text { text: "密码"; color: Theme.fg-secondary; font-size: 11px; }
                             HorizontalBox { spacing: 8px;
-                                LineEdit {
-                                    height: 38px;
-                                    placeholder-text: "密码";
+                                InputBox {
+                                    placeholder: "密码";
+                                    password: !root.show-password;
                                     text <=> root.editing.password;
-                                    input-type: root.show-password ? text : password;
+                                    horizontal-stretch: 1;
                                 }
                                 GhostButton { label: root.show-password ? "隐藏" : "显示"; width: 52px; clicked => { root.show-password = !root.show-password; } }
                                 GhostButton { label: "复制"; width: 52px; clicked => { root.request-copy(root.editing.password); } }
@@ -520,35 +624,35 @@ export component AppWindow inherits Window {
                             HorizontalBox { spacing: 10px;
                                 StrengthBar { score: root.editing.strength; horizontal-stretch: 1; }
                                 Text { text: root.editing.strength >= 4 ? "很强" : root.editing.strength == 3 ? "强" : root.editing.strength == 2 ? "一般" : "弱";
-                                    color: root.editing.strength >= 3 ? #3fb950 : (root.editing.strength == 2 ? #d29922 : #f85149); font-size: 11px; font-weight: 600; }
+                                    color: root.editing.strength >= 3 ? Theme.success : (root.editing.strength == 2 ? Theme.warning : Theme.danger); font-size: 11px; font-weight: 600; }
                             }
                             HorizontalBox { spacing: 8px;
-                                Text { text: "长度"; color: #8795ab; font-size: 11px; vertical-alignment: center; }
+                                Text { text: "长度"; color: Theme.fg-secondary; font-size: 11px; vertical-alignment: center; }
                                 SpinBox { width: 96px; height: 34px; minimum: 4; maximum: 64; value <=> root.generated-length; }
-                                GhostButton { label: "✦ 生成强密码"; fg: #a9c0ff; bg: #1e2a47; clicked => { root.request-generate(); } }
+                                GhostButton { label: "✦ 生成强密码"; fg: Theme.brand-fg; bg: Theme.brand-soft; clicked => { root.request-generate(); } }
                             }
 
                             Rectangle { height: 6px; }
                             SectionLabel { label: "更多信息"; }
                             Rectangle { height: 2px; }
 
-                            Text { text: "网址"; color: #8795ab; font-size: 11px; }
+                            Text { text: "网址"; color: Theme.fg-secondary; font-size: 11px; }
                             HorizontalBox { spacing: 8px;
-                                LineEdit { height: 38px; placeholder-text: "https://"; text <=> root.editing.url; }
+                                InputBox { placeholder: "https://"; text <=> root.editing.url; horizontal-stretch: 1; }
                                 GhostButton { label: "复制"; width: 52px; clicked => { root.request-copy(root.editing.url); } }
                             }
 
-                            Text { text: "备注"; color: #8795ab; font-size: 11px; }
+                            Text { text: "备注"; color: Theme.fg-secondary; font-size: 11px; }
                             TextEdit { height: 80px; placeholder-text: "可选备注…"; text <=> root.editing.notes; }
                         }
                     }
                     Rectangle { vertical-stretch: 1; }
-                    Text { text: root.error-text; color: #ff7b72; font-size: 12px; wrap: word-wrap; }
+                    Text { text: root.error-text; color: Theme.danger; font-size: 12px; wrap: word-wrap; }
                     HorizontalBox { spacing: 10px; alignment: start;
                         PrimaryButton { width: 130px; label: "保存"; clicked => { root.request-save(root.editing); } }
-                        GhostButton { label: "删除"; fg: #ff9492; bg: #3a2028; clicked => { root.request-delete(root.editing.id); } }
+                        GhostButton { label: "删除"; fg: Theme.danger; bg: #3a2028; clicked => { root.request-delete(root.editing.id); } }
                         Rectangle { horizontal-stretch: 1; }
-                        Text { text: root.status-message; color: #64718a; font-size: 10px; vertical-alignment: center; }
+                        Text { text: root.status-message; color: Theme.fg-faint; font-size: 10px; vertical-alignment: center; }
                     }
                 }
             }
