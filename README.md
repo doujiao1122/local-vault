@@ -36,6 +36,8 @@ local-vault/
 ├── branding/           # 品牌图标（蓝紫渐变盾牌）
 │   ├── LocalVault图标.png
 │   └── LocalVault.ico
+# 说明：桌面/安卓启动图标为原创生成；手机网页内的 logo 采用 Lucide 开源图标库
+# （https://lucide.dev，ISC 协议）的 shield 盾牌 + 钥匙孔，内联 SVG 离线可用
 ├── LocalVault.exe      # 主程序（Windows 桌面版）
 ├── LocalVault-手机.apk # Android 手机端安装包
 ├── 一键导入密码簿.bat  # 加密 Excel 密码簿一键导入（双击运行）

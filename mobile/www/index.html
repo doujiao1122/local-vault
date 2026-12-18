@@ -33,6 +33,7 @@
   .brand-mark{width:52px;height:52px;border-radius:15px;flex:none;
     background:linear-gradient(135deg,var(--brand1),var(--brand2));display:flex;align-items:center;
     justify-content:center;font-size:26px;box-shadow:0 8px 22px rgba(91,124,250,.4)}
+  .lv-logo-svg{width:100%;height:100%;display:block}
   .brand-name{font-size:20px;font-weight:800;letter-spacing:.5px}
   .brand-sub{font-size:11px;color:var(--muted);margin-top:3px}
   .lock-title{font-size:25px;font-weight:800;margin-bottom:8px}
@@ -117,11 +118,20 @@
 </head>
 <body>
 
+<!-- 品牌 logo：Lucide shield + 钥匙孔组合（ISC 开源协议，内联 SVG 离线可用） -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="lv-logo" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    <circle cx="12" cy="11" r="2.1"/>
+    <path d="M12 13.1v2.4"/>
+  </symbol>
+</svg>
+
 <!-- 解锁页 -->
 <div id="lockScreen">
   <div class="lock-card">
     <div class="brand">
-      <div class="brand-mark">🔒</div>
+      <div class="brand-mark"><svg class="lv-logo-svg" viewBox="0 0 24 24"><use href="#lv-logo"/></svg></div>
       <div><div class="brand-name">LOCAL VAULT</div><div class="brand-sub">离线加密 · 仅存本机</div></div>
     </div>
     <div class="lock-title" id="lockTitle">欢迎回来</div>
@@ -142,7 +152,7 @@
 <div id="app" class="hidden">
   <div class="topbar">
     <div class="top-row">
-      <div class="top-logo">🔒</div>
+      <div class="top-logo"><svg class="lv-logo-svg" viewBox="0 0 24 24"><use href="#lv-logo"/></svg></div>
       <div class="top-title">密码库</div>
       <div class="status-pill">● 本地加密·不联网</div>
       <button class="icon-btn" onclick="document.getElementById('importFile').click()" title="导入密码">⇩</button>
