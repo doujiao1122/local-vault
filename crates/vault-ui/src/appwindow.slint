@@ -135,6 +135,8 @@ component InputBox inherits Rectangle {
     border-width: 1px;
     border-color: ta.has-hover ? Theme.border-default : Theme.border-subtle;
     border-radius: Theme.radius-md;
+    // TouchArea 必须先声明（位于下层），否则会盖住 LineEdit 导致无法点击聚焦/输入
+    ta := TouchArea { mouse-cursor: MouseCursor.text; }
     HorizontalBox { padding-left: 14px; padding-right: 14px;
         LineEdit {
             text <=> root.text;
@@ -143,7 +145,6 @@ component InputBox inherits Rectangle {
             accepted => { root.accepted(); }
         }
     }
-    ta := TouchArea { mouse-cursor: MouseCursor.text; }
 }
 
 component NavItem inherits Rectangle {
