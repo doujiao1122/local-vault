@@ -18,6 +18,11 @@ declare namespace wasm_bindgen {
     export function createVault(master: string): string;
 
     /**
+     * 导出当前加密库文件（密文），交给 JS 存成文件，用主密码可在另一台设备打开。
+     */
+    export function exportVault(): string;
+
+    /**
      * 生成强密码。
      */
     export function generatePassword(length: number, upper: boolean, lower: boolean, digits: boolean, symbols: boolean): string;
@@ -42,6 +47,13 @@ declare namespace wasm_bindgen {
      * 锁定：清除 wasm 内存中的密钥与明文。
      */
     export function lockVault(): void;
+
+    /**
+     * 用主密码解密另一台设备导出的加密库，把条目合并进当前会话。
+     * 返回 "新的加密库 JSON\u{1}{ added, updated, skipped }"。
+     * 合并规则：同 id 取 updated_at 更新的一方；同「用户名+密码」视为同一条，避免重复。
+     */
+    export function mergeVault(master: string, vault_json: string): string;
 
     /**
      * 估算密码强度（0-4）。
@@ -71,11 +83,13 @@ declare interface InitOutput {
     readonly addEntry: (a: number, b: number) => [number, number, number, number];
     readonly changeMaster: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly createVault: (a: number, b: number) => [number, number, number, number];
+    readonly exportVault: () => [number, number, number, number];
     readonly generatePassword: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly importCsv: (a: number, b: number) => [number, number, number, number];
     readonly isUnlocked: () => number;
     readonly listEntries: () => [number, number, number, number];
     readonly lockVault: () => void;
+    readonly mergeVault: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly passwordStrength: (a: number, b: number) => number;
     readonly removeEntry: (a: number, b: number) => [number, number, number, number];
     readonly unlockVault: (a: number, b: number, c: number, d: number) => [number, number, number, number];

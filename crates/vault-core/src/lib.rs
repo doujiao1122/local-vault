@@ -267,6 +267,53 @@ impl Vault {
         self.save()
     }
 
+    /// 用主密码解密另一台设备导出的加密库，并把条目合并进当前库。
+    /// 返回 (新增数, 更新数, 跳过数)。合并后立刻原子写回本地文件。
+    pub fn merge_vault_json(&mut self, master: &str, vault_json: &str) -> Result<(usize, usize, usize), VaultError> {
+        let file: VaultFile = serde_json::from_str(vault_json).map_err(|_| VaultError::Corrupted)?;
+        if file.version != FILE_VERSION {
+            return Err(VaultError::UnsupportedVersion);
+        }
+        if file.salt.len() != SALT_LEN || file.nonce.len() != NONCE_LEN {
+            return Err(VaultError::Corrupted);
+        }
+        let mut salt = [0u8; SALT_LEN];
+        salt.copy_from_slice(&file.salt);
+        let key = derive_key(master, &salt)?;
+        let cipher = Aes256Gcm::new_from_slice(&key[..])
+            .map_err(|e| VaultError::Crypto(e.to_string()))?;
+        let plaintext = cipher
+            .decrypt(Nonce::from_slice(&file.nonce), file.ciphertext.as_ref())
+            .map_err(|_| VaultError::WrongPassword)?;
+        let data: VaultData =
+            serde_json::from_slice(&plaintext).map_err(|_| VaultError::WrongPassword)?;
+
+        let mut added = 0usize;
+        let mut updated = 0usize;
+        let mut skipped = 0usize;
+        for entry in data.entries {
+            if let Some(pos) = self.entries.iter().position(|e| e.id == entry.id) {
+                if entry.updated_at > self.entries[pos].updated_at {
+                    self.entries[pos] = entry;
+                    updated += 1;
+                } else {
+                    skipped += 1;
+                }
+            } else if !entry.username.is_empty()
+                && self.entries.iter().any(|e| {
+                    e.username == entry.username && e.password == entry.password
+                })
+            {
+                skipped += 1;
+            } else {
+                self.entries.push(entry);
+                added += 1;
+            }
+        }
+        self.save()?;
+        Ok((added, updated, skipped))
+    }
+
     /// 锁定：清除内存中的派生密钥和条目副本。
     pub fn lock(&mut self) {
         self.key.zeroize();
@@ -407,6 +454,32 @@ mod tests {
         drop(v);
         assert!(matches!(Vault::open(&p, "wrong-password"), Err(VaultError::WrongPassword)));
         let _ = fs::remove_file(&p);
+    }
+
+    #[test]
+    fn merge_foreign_vault_roundtrip() {
+        let p1 = temp_path("merge_a");
+        let p2 = temp_path("merge_b");
+        let _ = fs::remove_file(&p1);
+        let _ = fs::remove_file(&p2);
+        let mut a = Vault::create(&p1, "master-aaaa").unwrap();
+        a.add(VaultEntry::new("A", "a@example.com", "pw-a")).unwrap();
+        let mut b = Vault::create(&p2, "master-bbbb").unwrap();
+        b.add(VaultEntry::new("B", "b@example.com", "pw-b")).unwrap();
+        drop(a);
+        drop(b);
+        let foreign = fs::read_to_string(&p2).unwrap();
+
+        let mut a = Vault::open(&p1, "master-aaaa").unwrap();
+        assert!(matches!(a.merge_vault_json("wrong", &foreign), Err(VaultError::WrongPassword)));
+        let (added, updated, skipped) = a.merge_vault_json("master-bbbb", &foreign).unwrap();
+        assert_eq!((added, updated, skipped), (1, 0, 0));
+        drop(a);
+        let a = Vault::open(&p1, "master-aaaa").unwrap();
+        assert_eq!(a.entries().len(), 2);
+        assert!(a.entries().iter().any(|e| e.title == "B"));
+        let _ = fs::remove_file(&p1);
+        let _ = fs::remove_file(&p2);
     }
 
     #[test]

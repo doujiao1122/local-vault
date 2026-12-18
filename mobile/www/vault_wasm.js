@@ -96,6 +96,30 @@ let wasm_bindgen = (function(exports) {
     exports.createVault = createVault;
 
     /**
+     * 导出当前加密库文件（密文），交给 JS 存成文件，用主密码可在另一台设备打开。
+     * @returns {string}
+     */
+    function exportVault() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.exportVault();
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    exports.exportVault = exportVault;
+
+    /**
      * 生成强密码。
      * @param {number} length
      * @param {boolean} upper
@@ -193,6 +217,45 @@ let wasm_bindgen = (function(exports) {
         wasm.lockVault();
     }
     exports.lockVault = lockVault;
+
+    /**
+     * 用主密码解密另一台设备导出的加密库，把条目合并进当前会话。
+     * 返回 "新的加密库 JSON\u{1}{ added, updated, skipped }"。
+     * 合并规则：同 id 取 updated_at 更新的一方；同「用户名+密码」视为同一条，避免重复。
+     * @param {string} master
+     * @param {string} vault_json
+     * @returns {string}
+     */
+    function mergeVault(master, vault_json) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(master, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passStringToWasm0(vault_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.mergeVault(ptr0, len0, ptr1, len1);
+            var ptr3 = ret[0];
+            var len3 = ret[1];
+            if (ret[3]) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+        }
+    }
+    exports.mergeVault = mergeVault;
 
     /**
      * 估算密码强度（0-4）。

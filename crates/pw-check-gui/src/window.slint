@@ -53,7 +53,7 @@ export component CheckWindow inherits Window {
                 alignment: LayoutAlignment.center;
                 Rectangle {
                     width: 34px; height: 34px; border-radius: 9px; background: #5b7cfa;
-                    Text { text: "🔒"; font-size: 18px; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: "◆"; color: #ffffff; font-size: 16px; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 Text {
                     text: "找回主密码";
@@ -139,7 +139,7 @@ export component CheckWindow inherits Window {
         VerticalBox {
             spacing: 4px;
             Text {
-                text: "🔐 密码不回显、不保存、不上传，只在内存中短暂使用。";
+                text: "密码不回显、不保存、不上传，只在内存中短暂使用。";
                 color: #6e7681;
                 font-size: 11px;
                 wrap: word-wrap;

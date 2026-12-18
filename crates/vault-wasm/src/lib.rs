@@ -361,6 +361,51 @@ pub fn change_master(old_master: &str, new_master: &str) -> Result<String, JsVal
     })
 }
 
+/// 导出当前加密库文件（密文），交给 JS 存成文件，用主密码可在另一台设备打开。
+#[wasm_bindgen(js_name = exportVault)]
+pub fn export_vault() -> Result<String, JsValue> {
+    with_session(|s| encrypt(&s.key, &s.salt, &s.entries))
+}
+
+/// 用主密码解密另一台设备导出的加密库，把条目合并进当前会话。
+/// 返回 "新的加密库 JSON\u{1}{ added, updated, skipped }"。
+/// 合并规则：同 id 取 updated_at 更新的一方；同「用户名+密码」视为同一条，避免重复。
+#[wasm_bindgen(js_name = mergeVault)]
+pub fn merge_vault(master: &str, vault_json: &str) -> Result<String, JsValue> {
+    let (mut incoming_salt, mut incoming_key, incoming) = decrypt(master, vault_json)?;
+    incoming_salt.zeroize();
+    incoming_key.zeroize();
+    with_session(|s| {
+        let mut added = 0usize;
+        let mut updated = 0usize;
+        let mut skipped = 0usize;
+        for entry in incoming {
+            if let Some(pos) = s.entries.iter().position(|e| e.id == entry.id) {
+                if entry.updated_at > s.entries[pos].updated_at {
+                    s.entries[pos] = entry;
+                    updated += 1;
+                } else {
+                    skipped += 1;
+                }
+            } else if !entry.username.is_empty()
+                && s.entries.iter().any(|e| {
+                    e.username == entry.username && e.password == entry.password
+                })
+            {
+                skipped += 1;
+            } else {
+                s.entries.push(entry);
+                added += 1;
+            }
+        }
+        let json = encrypt(&s.key, &s.salt, &s.entries)?;
+        let summary = serde_json::json!({
+            "added": added, "updated": updated, "skipped": skipped
+        });
+        Ok(format!("{}\u{1}{}", json, summary))
+    })
+}
+
 /// 生成强密码。
 #[wasm_bindgen(js_name = generatePassword)]
 pub fn generate_password(length: usize, upper: bool, lower: bool, digits: bool, symbols: bool) -> Result<String, JsValue> {

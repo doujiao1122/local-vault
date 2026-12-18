@@ -353,6 +353,73 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     }
 
+    // 导出加密库：把本机 vault.json 复制到用户指定位置，给手机导入
+    {
+        let ui_weak = ui.as_weak();
+        let vault_path = path.clone();
+        let last_active = last_active.clone();
+        ui.on_request_export_vault(move || {
+            last_active.set(Instant::now());
+            let Some(ui) = ui_weak.upgrade() else { return };
+            #[cfg(windows)]
+            {
+                let chosen = match file_dialog::save_vault_file() {
+                    Ok(p) => p,
+                    Err(e) => { ui.set_error_text(format!("无法打开文件对话框: {e}").into()); return; }
+                };
+                let Some(target) = chosen else { return };
+                match std::fs::copy(&vault_path, &target) {
+                    Ok(_) => ui.set_status_message(format!("已导出到 {}", target.to_string_lossy()).into()),
+                    Err(e) => ui.set_error_text(format!("导出失败: {e}").into()),
+                }
+            }
+            #[cfg(not(windows))]
+            {
+                ui.set_error_text("导出加密库目前仅支持 Windows 桌面版".into());
+            }
+        });
+    }
+
+    // 导入手机导出的加密库：输入那份库的主密码，按更新时间合并
+    {
+        let ui_weak = ui.as_weak();
+        let vault = vault.clone();
+        let last_active = last_active.clone();
+        ui.on_request_import_vault(move |master| {
+            last_active.set(Instant::now());
+            let Some(ui) = ui_weak.upgrade() else { return };
+            #[cfg(windows)]
+            {
+                let chosen = match file_dialog::open_vault_file() {
+                    Ok(p) => p,
+                    Err(e) => { ui.set_error_text(format!("无法打开文件对话框: {e}").into()); return; }
+                };
+                let Some(path) = chosen else { return };
+                let text = match std::fs::read_to_string(&path) {
+                    Ok(t) => t,
+                    Err(e) => { ui.set_error_text(format!("读取文件失败: {e}").into()); return; }
+                };
+                let master = master.to_string();
+                let mut guard = vault.borrow_mut();
+                let Some(v) = guard.as_mut() else { return };
+                match v.merge_vault_json(&master, &text) {
+                    Ok((added, updated, skipped)) => {
+                        refresh(&ui, v);
+                        ui.set_error_text("".into());
+                        ui.set_status_message(
+                            format!("同步完成：新增 {added}，更新 {updated}，跳过 {skipped}").into()
+                        );
+                    }
+                    Err(e) => ui.set_error_text(format!("导入失败: {e}").into()),
+                }
+            }
+            #[cfg(not(windows))]
+            {
+                ui.set_error_text("导入加密库目前仅支持 Windows 桌面版".into());
+            }
+        });
+    }
+
     // 手动锁定：清内存、清界面
     {
         let ui_weak = ui.as_weak();
