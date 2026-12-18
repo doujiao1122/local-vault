@@ -4578,6 +4578,7 @@ dependencies = [
  "slint",
  "slint-build",
  "vault-core",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

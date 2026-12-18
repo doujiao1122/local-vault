@@ -11,6 +11,7 @@
 - 5 分钟无操作自动锁定，锁定后清除内存中的密钥和明文条目
 - 本地 CSPRNG 生成强密码（保证每类字符至少一个）
 - 一键复制密码到剪贴板
+- **一键导入**：支持 Edge / Chrome 导出的 CSV 密码文件（桌面端、手机端），以及加密的 Excel 密码簿（桌面端一键工具）
 - 标题/用户名搜索，侧栏「最近添加」排序
 - 密码强度实时指示器（4 段）
 - 彩色首字母头像自动分配
@@ -30,8 +31,13 @@ local-vault/
 ├── mobile/             # Android 手机端（Capacitor + Rust/WASM 核心）
 │   ├── www/            # 响应式手机界面
 │   └── android/        # Android 工程
+├── branding/           # 品牌图标（蓝紫渐变盾牌）
+│   ├── LocalVault图标.png
+│   └── LocalVault.ico
 ├── LocalVault.exe      # 主程序（Windows 桌面版）
 ├── LocalVault-手机.apk # Android 手机端安装包
+├── 一键导入密码簿.bat  # 加密 Excel 密码簿一键导入（双击运行）
+├── 一键导入密码簿.pyw  # 导入工具主程序
 ├── CheckMasterPassword.exe  # 命令行版密码验证器
 ├── 找回密码-图形版.exe      # 图形版密码验证器
 ├── 手机端说明.md
@@ -51,6 +57,23 @@ local-vault/
 | Windows | `%LOCALAPPDATA%\local-vault\vault.json` |
 | macOS | `~/Library/Application Support/local-vault/vault.json` |
 | Linux | `$XDG_DATA_HOME/local-vault/vault.json`（默认 `~/.local/share`） |
+
+## 一键导入密码
+
+### 从浏览器导出（Edge / Chrome）
+1. 在浏览器设置里导出密码，得到 `passwords.csv`
+2. **桌面版**：打开密码库 → 左侧「导入 CSV」→ 选择该文件
+3. **手机版**：打开密码库 → 顶栏 ⇩ 图标 → 选择该文件
+4. 自动跳过重复项（按 用户名+密码 判定），导入后立即加密保存
+
+### 从加密的 Excel 密码簿（桌面版）
+双击 `一键导入密码簿.bat`，填入：
+- 密码簿文件（默认指向桌面的 `密码簿.xlsx`，也支持 CSV）
+- Excel 打开密码
+- 密码库主密码（你解锁 LocalVault 用的那个）
+
+点「一键导入」即可。全程本地处理，零联网。
+> 依赖：需要 Python 及 `msoffcrypto-tool / openpyxl / argon2-cffi / cryptography`。
 
 ## 安全边界（请务必理解）
 

@@ -26,6 +26,12 @@ vault-*.json
 /ref_screenshots/
 *.miora
 
+# 本地工具缓存（rcedit 等一次性工具，体积大）
+.tools/
+
+# 含真实密码的导入样例 —— 绝不入库
+导入用-密码簿.csv
+
 # 系统文件
 .DS_Store
 Thumbs.db

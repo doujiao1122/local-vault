@@ -145,12 +145,14 @@
       <div class="top-logo">🔒</div>
       <div class="top-title">密码库</div>
       <div class="status-pill">● 本地加密·不联网</div>
+      <button class="icon-btn" onclick="document.getElementById('importFile').click()" title="导入密码">⇩</button>
       <button class="icon-btn" onclick="doLockApp()" title="锁定">🔑</button>
     </div>
     <input class="search" id="searchInput" placeholder="搜索标题或用户名" oninput="renderList()">
   </div>
   <div class="list" id="list"></div>
   <button class="fab" onclick="openEditor(null)">+</button>
+  <input type="file" id="importFile" accept=".csv,text/csv" style="display:none" onchange="doImportCsv(event)">
 </div>
 
 <!-- 编辑弹层 -->
@@ -288,6 +290,30 @@ function deleteEntry(){
   if(!editingId||!confirm('确定删除这条密码？'))return;
   try{setVault(wasm.removeEntry(editingId));entries=JSON.parse(wasm.listEntries());closeEditor();renderList();toast('已删除')}
   catch(e){toast(String(e&&e.message?e.message:e))}
+}
+
+/* ---------- 从浏览器导出的 CSV 一键导入 ---------- */
+function doImportCsv(ev){
+  const file=ev.target.files&&ev.target.files[0];
+  ev.target.value='';
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(){
+    try{
+      const text=reader.result;
+      const res=wasm.importCsv(text);           // "vaultJson\u0001{summary}"
+      const sep=res.indexOf('\u0001');
+      if(sep<0)throw new Error('导入返回格式错误');
+      const vaultJson=res.slice(0,sep);
+      const summary=JSON.parse(res.slice(sep+1));
+      setVault(vaultJson);
+      entries=JSON.parse(wasm.listEntries());
+      renderList();
+      toast('已导入 '+summary.added+' 条'+(summary.skipped?'，跳过重复 '+summary.skipped+' 条':''));
+    }catch(e){toast('导入失败：'+(e&&e.message?e.message:e))}
+  };
+  reader.onerror=function(){toast('读取文件失败')};
+  reader.readAsText(file,'UTF-8');
 }
 
 /* ---------- 复制 ---------- */

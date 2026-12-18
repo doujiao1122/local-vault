@@ -176,6 +176,115 @@ pub fn unlock_vault(master: &str, vault_json: &str) -> Result<String, JsValue> {
     Ok(list)
 }
 
+/// 从浏览器导出的 CSV 文本导入条目。
+/// 返回 JSON：{ added: number, skipped: number, errors: string[] }，并持久化到 session。
+#[wasm_bindgen(js_name = importCsv)]
+pub fn import_csv(csv_text: &str) -> Result<String, JsValue> {
+    let rows = parse_browser_csv(csv_text);
+    let mut added = 0usize;
+    let mut skipped = 0usize;
+    with_session(|s| {
+        let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+        for e in &s.entries {
+            seen.insert((e.username.clone(), e.password.clone()));
+        }
+        for (title, url, username, password) in rows {
+            let key = (username.clone(), password.clone());
+            if seen.contains(&key) || password.is_empty() {
+                skipped += 1;
+                continue;
+            }
+            let mut id = [0u8; 16];
+            OsRng.fill_bytes(&mut id);
+            s.entries.push(VaultEntry {
+                id: id.iter().map(|b| format!("{b:02x}")).collect(),
+                title, username, password, url,
+                notes: String::new(),
+                updated_at: now_secs(),
+            });
+            seen.insert(key);
+            added += 1;
+        }
+        let json = encrypt(&s.key, &s.salt, &s.entries)?;
+        // 把 vault json 和统计一起返回，JS 侧据此更新 localStorage
+        let summary = serde_json::json!({ "added": added, "skipped": skipped, "errors": [] });
+        Ok(format!("{}\u{1}{}", json, summary))
+    })
+}
+
+/// CSV 解析（与 vault-core importer 同算法）。
+fn parse_browser_csv(text: &str) -> Vec<(String, String, String, String)> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let chars: Vec<char> = text.chars().collect();
+    let mut records: Vec<Vec<String>> = Vec::new();
+    let mut record: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut in_quotes = false;
+    let mut i = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if in_quotes {
+            if c == '"' {
+                if i + 1 < chars.len() && chars[i + 1] == '"' { field.push('"'); i += 2; continue; }
+                in_quotes = false; i += 1; continue;
+            }
+            field.push(c); i += 1; continue;
+        }
+        match c {
+            '"' => { in_quotes = true; i += 1; }
+            ',' => { record.push(std::mem::take(&mut field)); i += 1; }
+            '\r' => {
+                if i + 1 < chars.len() && chars[i + 1] == '\n' { i += 1; }
+                record.push(std::mem::take(&mut field));
+                records.push(std::mem::take(&mut record)); i += 1;
+            }
+            '\n' => { record.push(std::mem::take(&mut field)); records.push(std::mem::take(&mut record)); i += 1; }
+            _ => { field.push(c); i += 1; }
+        }
+    }
+    if !field.is_empty() || !record.is_empty() { record.push(field); records.push(record); }
+    if records.is_empty() { return Vec::new(); }
+
+    let header = &records[0];
+    let has_header = {
+        let j = header.join(",").to_ascii_lowercase();
+        j.contains("password") || j.contains("密码")
+    };
+    let mut col = [None::<usize>; 4]; // title, url, username, password
+    if has_header {
+        for (idx, h) in header.iter().enumerate() {
+            match h.trim().to_ascii_lowercase().as_str() {
+                "name" | "title" | "名称" => col[0] = Some(idx),
+                "url" | "uri" | "网址" | "网站" => col[1] = Some(idx),
+                "username" | "user" | "email" | "e-mail" | "用户名" | "邮箱" => col[2] = Some(idx),
+                "password" | "密码" => col[3] = Some(idx),
+                _ => {}
+            }
+        }
+    } else {
+        col = [Some(0), Some(1), Some(2), Some(3)];
+    }
+    let Some(pass_i) = col[3] else { return Vec::new(); };
+
+    let mut out = Vec::new();
+    for (idx, rec) in records.iter().enumerate().skip(if has_header { 1 } else { 0 }) {
+        if rec.is_empty() || rec.iter().all(|c| c.trim().is_empty()) { continue; }
+        let get = |c: Option<usize>| c.and_then(|k| rec.get(k)).map(|s| s.trim().to_string()).unwrap_or_default();
+        let password = get(Some(pass_i));
+        if password.is_empty() { continue; }
+        let title = {
+            let t = get(col[0]);
+            if t.is_empty() {
+                let u = get(col[1]);
+                if u.is_empty() { format!("导入条目 {}", idx + 1) }
+                else { u.split("//").last().unwrap_or(&u).split('/').next().unwrap_or(&u).to_string() }
+            } else { t }
+        };
+        out.push((title, get(col[1]), get(col[2]), password));
+    }
+    out
+}
+
 /// 锁定：清除 wasm 内存中的密钥与明文。
 #[wasm_bindgen(js_name = lockVault)]
 pub fn lock_vault() {

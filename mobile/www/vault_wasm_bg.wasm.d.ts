@@ -5,6 +5,7 @@ export const addEntry: (a: number, b: number) => [number, number, number, number
 export const changeMaster: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const createVault: (a: number, b: number) => [number, number, number, number];
 export const generatePassword: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+export const importCsv: (a: number, b: number) => [number, number, number, number];
 export const isUnlocked: () => number;
 export const listEntries: () => [number, number, number, number];
 export const lockVault: () => void;

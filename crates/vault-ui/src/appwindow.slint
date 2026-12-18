@@ -167,6 +167,7 @@ export component AppWindow inherits Window {
     callback request-lock();
     callback request-search(string);
     callback request-nav(string);
+    callback request-import();
 
     in-out property <int> screen: 0;
     in-out property <string> master-input: "";
@@ -351,6 +352,8 @@ export component AppWindow inherits Window {
                         clicked => { root.nav-mode = "recent"; root.request-nav("recent"); } }
                     NavItem { label: "密码生成器"; glyph: "✦"; active: false;
                         clicked => { root.request-generate(); } }
+                    NavItem { label: "导入 CSV"; glyph: "⇩"; active: false;
+                        clicked => { root.request-import(); } }
                     Rectangle { height: 12px; }
                     Rectangle { height: 1px; background: #1a2230; }
                     Rectangle { height: 12px; }

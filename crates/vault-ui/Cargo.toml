@@ -10,5 +10,8 @@ vault-core = { path = "../vault-core" }
 slint = { version = "1", default-features = false, features = ["compat-1-18", "backend-winit", "renderer-software"] }
 arboard = "3"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_UI_Controls_Dialogs", "Win32_Foundation"] }
+
 [build-dependencies]
 slint-build = "1"

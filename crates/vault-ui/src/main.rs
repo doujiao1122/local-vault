@@ -1,5 +1,8 @@
 slint::include_modules!();
 
+#[cfg(windows)]
+mod file_dialog;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -292,6 +295,41 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(ui) = ui_weak.upgrade() else { return };
             let query = ui.get_search_query().to_string();
             apply_filters(&ui, &cached, &query, &nav.to_string());
+        });
+    }
+
+    // 导入 CSV（浏览器导出）
+    {
+        let ui_weak = ui.as_weak();
+        let vault = vault.clone();
+        let last_active = last_active.clone();
+        ui.on_request_import(move || {
+            last_active.set(Instant::now());
+            let Some(ui) = ui_weak.upgrade() else { return };
+            #[cfg(windows)]
+            {
+                let chosen = match file_dialog::open_csv_file() {
+                    Ok(p) => p,
+                    Err(e) => { ui.set_error_text(format!("无法打开文件对话框: {e}").into()); return; }
+                };
+                let Some(path) = chosen else { return }; // 用户取消
+                let text = match std::fs::read_to_string(&path) {
+                    Ok(t) => t,
+                    Err(e) => { ui.set_error_text(format!("读取文件失败: {e}").into()); return; }
+                };
+                let mut guard = vault.borrow_mut();
+                let Some(v) = guard.as_mut() else { return };
+                let (added, dup, errors) = v.import_csv(&text);
+                refresh(&ui, v);
+                ui.set_error_text("".into());
+                let mut msg = format!("已导入 {added} 条，跳过重复 {dup} 条");
+                if !errors.is_empty() { msg.push_str(&format!("；提示: {}", errors.join("; "))); }
+                ui.set_status_message(msg.into());
+            }
+            #[cfg(not(windows))]
+            {
+                ui.set_error_text("CSV 导入目前仅支持 Windows 桌面版".into());
+            }
         });
     }
 

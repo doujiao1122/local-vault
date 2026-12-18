@@ -23,6 +23,12 @@ declare namespace wasm_bindgen {
     export function generatePassword(length: number, upper: boolean, lower: boolean, digits: boolean, symbols: boolean): string;
 
     /**
+     * 从浏览器导出的 CSV 文本导入条目。
+     * 返回 JSON：{ added: number, skipped: number, errors: string[] }，并持久化到 session。
+     */
+    export function importCsv(csv_text: string): string;
+
+    /**
      * 是否已解锁（有活动会话）。
      */
     export function isUnlocked(): boolean;
@@ -66,6 +72,7 @@ declare interface InitOutput {
     readonly changeMaster: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly createVault: (a: number, b: number) => [number, number, number, number];
     readonly generatePassword: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly importCsv: (a: number, b: number) => [number, number, number, number];
     readonly isUnlocked: () => number;
     readonly listEntries: () => [number, number, number, number];
     readonly lockVault: () => void;

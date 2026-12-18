@@ -20,6 +20,8 @@ use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, Zeroizing};
 
+pub mod importer;
+
 /// Argon2id 参数：64 MiB 内存、3 轮、4 并行、32 字节输出。
 const MEMORY_COST: u32 = 64 * 1024;
 const TIME_COST: u32 = 3;
@@ -237,6 +239,15 @@ impl Vault {
             .ok_or(VaultError::NotFound)?;
         self.entries.remove(pos);
         self.save()
+    }
+
+    /// 从浏览器导出的 CSV 文本导入条目。
+    /// 返回 (新增数, 跳过数, 解析错误列表)。去重按 username+password。
+    pub fn import_csv(&mut self, csv_text: &str) -> (usize, usize, Vec<String>) {
+        let (rows, _skipped, errors) = importer::parse_browser_csv(csv_text);
+        let entries = importer::rows_to_entries(rows);
+        let (added, dup) = importer::append_unique(self, entries);
+        (added, dup, errors)
     }
 
     /// 修改主密码：换盐重新派生密钥，并用新密钥重写文件。
