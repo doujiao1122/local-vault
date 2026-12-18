@@ -3,6 +3,8 @@ slint::include_modules!();
 #[cfg(windows)]
 mod file_dialog;
 
+mod site_brands;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -20,7 +22,25 @@ const AVATAR_COLORS: [u32; 6] = [
     0x5B7CFA, 0xA371F7, 0x2DD4BF, 0xF59E0B, 0xEF4444, 0x8B5CF6,
 ];
 
-fn avatar_for(title: &str) -> (String, slint::Color) {
+fn parse_hex_color(hex: &str) -> slint::Color {
+    let h = hex.trim_start_matches('#');
+    let r = u8::from_str_radix(&h[0..2], 16).unwrap_or(0x5B);
+    let g = u8::from_str_radix(&h[2..4], 16).unwrap_or(0x7C);
+    let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(0xFA);
+    slint::Color::from_argb_encoded(0xFF000000 | ((r as u32) << 16) | ((g as u32) << 8) | b as u32)
+}
+
+fn avatar_for(title: &str, url: &str) -> (String, slint::Color) {
+    // 优先识别主流网站：命中则用品牌色 + 品牌标识
+    if let Some((mark, color_hex)) = site_brands::detect_site(url, title) {
+        let mark = if mark.is_empty() {
+            title.chars().next().unwrap_or('?').to_uppercase().to_string()
+        } else {
+            mark.to_string()
+        };
+        return (mark, parse_hex_color(color_hex));
+    }
+    // 未命中：首字母 + 稳定哈希色
     let letter = title.chars().next().unwrap_or('?').to_uppercase().to_string();
     let hash: usize = title.bytes().map(|b| b as usize).sum();
     let color = slint::Color::from_argb_encoded(0xFF000000 |AVATAR_COLORS[hash % AVATAR_COLORS.len()]);
@@ -38,7 +58,7 @@ fn password_strength(pw: &str) -> i32 {
 }
 
 fn to_ui(e: &VaultEntry) -> UiEntry {
-    let (avatar, avatar_color) = avatar_for(&e.title);
+    let (avatar, avatar_color) = avatar_for(&e.title, &e.url);
     UiEntry {
         id: e.id.clone().into(),
         title: e.title.clone().into(),
